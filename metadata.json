@@ -1,0 +1,6 @@
+{
+  "name": "Hello 2027 — A New Year Keepsake",
+  "description": "An animated New Year countdown, photo memories gallery, video reel, continuous music player, and interactive wish jar filled with gentle heart animations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

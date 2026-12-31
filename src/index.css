@@ -1,0 +1,249 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #120c12;
+  --color-surface: #1b131b;
+  --color-surface-elevated: #231922;
+  --color-rose-accent: #e86f86;
+  --color-rose-soft: #f59eae;
+  --color-champagne: #e8c88c;
+  --color-ivory: #faf4f2;
+  --color-muted: #c2b1b8;
+}
+
+@layer base {
+  html {
+    background-color: #120c12;
+    color: #faf4f2;
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: #120c12;
+    color: #faf4f2;
+    overflow-x: clip;
+    min-height: 100vh;
+  }
+}
+
+/* Soft ambient atmospheric glows */
+.bg-ambient-glow {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(232, 111, 134, 0.14), transparent 40%),
+    radial-gradient(circle at 82% 20%, rgba(232, 200, 140, 0.09), transparent 36%),
+    radial-gradient(circle at 50% 62%, rgba(232, 111, 134, 0.08), transparent 45%),
+    radial-gradient(circle at 80% 88%, rgba(232, 200, 140, 0.08), transparent 38%),
+    #120c12;
+}
+
+/* Editorial film-strip marquee */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  animation: marquee-scroll 34s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Gentle floating drift for polaroids and accents */
+@keyframes gentle-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.animate-float-slow {
+  animation: gentle-float 6s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: gentle-float 7.2s ease-in-out infinite 1.4s;
+}
+
+/* Slow vinyl disc spin */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 9s linear infinite;
+}
+
+/* Subtle heartbeat pulse for decorative heart button */
+@keyframes soft-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.16);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.12);
+  }
+  58% {
+    transform: scale(1);
+  }
+}
+
+.animate-soft-beat {
+  animation: soft-beat 2.6s ease-in-out infinite;
+}
+
+/* Countdown digit flip / settle animation */
+@keyframes digit-pop {
+  0% {
+    transform: translate3d(0, 8px, 0) scale(0.95);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-digit-pop {
+  animation: digit-pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Audio equalizer bars */
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar-1 {
+  transform-origin: bottom;
+  animation: eq-bounce 0.9s ease-in-out infinite;
+}
+.eq-bar-2 {
+  transform-origin: bottom;
+  animation: eq-bounce 0.7s ease-in-out infinite 0.18s;
+}
+.eq-bar-3 {
+  transform-origin: bottom;
+  animation: eq-bounce 1.05s ease-in-out infinite 0.34s;
+}
+
+/* 3D card flip for appreciation notes */
+.flip-scene {
+  perspective: 1100px;
+}
+
+.flip-card {
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Wax seal / envelope open animation */
+.envelope-flap {
+  transform-origin: top center;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.envelope-flap.is-open {
+  transform: rotateX(180deg);
+}
+
+/* Gentle modal fade */
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.animate-modal-enter {
+  animation: modal-enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Scroll reveal helper */
+.reveal-section {
+  transition:
+    opacity 700ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-float-slow,
+  .animate-float-delayed,
+  .animate-spin-slow,
+  .animate-soft-beat,
+  .eq-bar-1,
+  .eq-bar-2,
+  .eq-bar-3 {
+    animation: none !important;
+  }
+  .flip-card,
+  .envelope-flap {
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Clean custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #120c12;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(232, 111, 134, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(232, 111, 134, 0.5);
+}
