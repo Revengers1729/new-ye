@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Disc3, Music, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { KEEPSAKE_CONFIG } from '../data/keepsakeData';
 
@@ -10,70 +10,55 @@ interface BackgroundMusicProps {
 }
 
 /**
- * Plays m.mp3 on continuous loop throughout the entire experience.
- * Automatically tries both ./m.mp3 and ./photos/m.mp3.
- * If m.mp3 hasn't been added yet, offers a gentle warm Web Audio API music-box loop fallback.
+ * Plays m.mp3 on continuous loop from the very start.
+ * Tries immediate autoplay, and automatically starts on the very first click/tap/touch/key
+ * anywhere on the screen (supporting both ./m.mp3 and ./photos/m.mp3).
+ * Falls back to a gentle chime loop only if neither mp3 file exists.
  */
 export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const synthTimerRef = useRef<number | null>(null);
   const synthGainRef = useRef<GainNode | null>(null);
-  const userInteractedRef = useRef(false);
 
-  const [sourceUrl, setSourceUrl] = useState<string | null>(null);
-  const [sourceChecked, setSourceChecked] = useState(false);
+  const userPausedRef = useRef(false);
+  const isPlayingRef = useRef(false);
+  const isMutedRef = useRef(false);
+  const duckedRef = useRef(ducked);
+
+  const [candidateIdx, setCandidateIdx] = useState(0);
+  const [mp3FailedAll, setMp3FailedAll] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [usingSynth, setUsingSynth] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  // Probe ./m.mp3 and ./photos/m.mp3 quietly
+  const currentSrc = mp3FailedAll ? null : MUSIC_CANDIDATES[candidateIdx];
+
   useEffect(() => {
-    let cancelled = false;
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
 
-    const findMusic = async () => {
-      for (const candidate of MUSIC_CANDIDATES) {
-        try {
-          const res = await fetch(candidate, { method: 'HEAD' });
-          if (res.ok) {
-            const contentType = res.headers.get('content-type') || '';
-            // Ensure host didn't return SPA index.html for a missing file
-            if (!contentType.includes('text/html')) {
-              if (!cancelled) {
-                setSourceUrl(candidate);
-                setSourceChecked(true);
-              }
-              return;
-            }
-          }
-        } catch {
-          // ignore network errors and check next candidate
-        }
-      }
-      if (!cancelled) {
-        setSourceUrl(null);
-        setSourceChecked(true);
-      }
-    };
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
 
-    findMusic();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useEffect(() => {
+    duckedRef.current = ducked;
+  }, [ducked]);
 
-  // Gentle music-box fallback synthesizer (plays a warm soft pentatonic melody)
-  const stopSynth = () => {
+  const stopSynth = useCallback(() => {
     if (synthTimerRef.current !== null) {
       window.clearInterval(synthTimerRef.current);
       synthTimerRef.current = null;
     }
-  };
+  }, []);
 
-  const startSynth = () => {
+  const startSynth = useCallback(() => {
     if (synthTimerRef.current !== null) return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
 
     if (!audioCtxRef.current) {
@@ -86,17 +71,16 @@ export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
 
     if (!synthGainRef.current) {
       const master = ctx.createGain();
-      master.gain.value = isMuted ? 0 : ducked ? 0.03 : 0.14;
+      master.gain.value = isMutedRef.current ? 0 : duckedRef.current ? 0.03 : 0.14;
       master.connect(ctx.destination);
       synthGainRef.current = master;
     }
 
-    // Warm C-major / A-minor New Year chime progression
     const notes = [
-      523.25, 659.25, 783.99, 659.25, // C5 E5 G5 E5
-      440.0, 523.25, 659.25, 523.25, // A4 C5 E5 C5
-      349.23, 440.0, 523.25, 440.0, // F4 A4 C5 A4
-      392.0, 493.88, 587.33, 659.25, // G4 B4 D5 E5
+      523.25, 659.25, 783.99, 659.25,
+      440.0, 523.25, 659.25, 523.25,
+      349.23, 440.0, 523.25, 440.0,
+      392.0, 493.88, 587.33, 659.25,
     ];
     let step = 0;
 
@@ -123,11 +107,11 @@ export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
 
     playChime();
     synthTimerRef.current = window.setInterval(playChime, 720);
-  };
+  }, []);
 
   // Sync volume with mute & video ducking
   useEffect(() => {
-    const targetVol = isMuted ? 0 : ducked ? 0.1 : 0.58;
+    const targetVol = isMuted ? 0 : ducked ? 0.1 : 0.65;
     if (audioRef.current) {
       audioRef.current.volume = targetVol;
       audioRef.current.muted = isMuted;
@@ -138,57 +122,54 @@ export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
     }
   }, [isMuted, ducked]);
 
-  // Attempt playback when sourceUrl is ready, or unlock on first user tap/click
+  // Try autoplay immediately + start on ANY click/tap/touch/key anywhere on screen
   useEffect(() => {
-    if (!sourceChecked) return;
+    const attemptPlay = () => {
+      if (userPausedRef.current || isPlayingRef.current) return;
 
-    const tryStartAudio = async () => {
-      if (sourceUrl && audioRef.current) {
-        try {
-          audioRef.current.volume = isMuted ? 0 : ducked ? 0.1 : 0.58;
-          await audioRef.current.play();
-          setIsPlaying(true);
-          setUsingSynth(false);
-          return true;
-        } catch {
-          return false;
+      const el = audioRef.current;
+      if (el && !mp3FailedAll) {
+        el.volume = isMutedRef.current ? 0 : duckedRef.current ? 0.1 : 0.65;
+        el.muted = isMutedRef.current;
+        const promise = el.play();
+        if (promise !== undefined) {
+          promise
+            .then(() => {
+              setUsingSynth(false);
+              setIsPlaying(true);
+            })
+            .catch(() => {
+              // Autoplay blocked or file still loading — will retry on next click/tap
+            });
         }
+      } else if (mp3FailedAll) {
+        setUsingSynth(true);
+        setIsPlaying(true);
+        startSynth();
       }
-      return false;
     };
 
-    // Try immediate autoplay for m.mp3 (browsers allow it if already interacted)
-    if (sourceUrl) {
-      tryStartAudio();
-    }
+    // Immediate autoplay attempt on load / candidate change
+    attemptPlay();
 
-    const handleFirstGesture = async (e: Event) => {
-      if (userInteractedRef.current) return;
-      // Do not hijack click if user clicked the music toggle button itself
+    const handleAnyInteraction = (e: Event) => {
+      if (userPausedRef.current || isPlayingRef.current) return;
       const target = e.target as HTMLElement | null;
-      if (target && target.closest('[data-music-control="true"]')) {
-        userInteractedRef.current = true;
-        return;
-      }
-      userInteractedRef.current = true;
-
-      if (sourceUrl) {
-        const started = await tryStartAudio();
-        if (!started) {
-          // If real mp3 failed to load/decode, stay paused cleanly
-          setIsPlaying(false);
-        }
-      }
+      if (target && target.closest('[data-music-control="true"]')) return;
+      attemptPlay();
     };
 
-    window.addEventListener('pointerdown', handleFirstGesture, { once: true });
-    window.addEventListener('keydown', handleFirstGesture, { once: true });
+    // Use capture: true and keep active until playback succeeds (iOS needs click/touchend)
+    window.addEventListener('click', handleAnyInteraction, { capture: true });
+    window.addEventListener('touchend', handleAnyInteraction, { capture: true });
+    window.addEventListener('keydown', handleAnyInteraction, { capture: true });
 
     return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
+      window.removeEventListener('click', handleAnyInteraction, { capture: true });
+      window.removeEventListener('touchend', handleAnyInteraction, { capture: true });
+      window.removeEventListener('keydown', handleAnyInteraction, { capture: true });
     };
-  }, [sourceChecked, sourceUrl, isMuted, ducked]);
+  }, [mp3FailedAll, candidateIdx, startSynth]);
 
   useEffect(() => {
     return () => {
@@ -197,28 +178,34 @@ export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
         audioCtxRef.current.close().catch(() => {});
       }
     };
-  }, []);
+  }, [stopSynth]);
 
-  const togglePlay = async () => {
-    userInteractedRef.current = true;
-
+  const togglePlay = () => {
     if (isPlaying) {
+      userPausedRef.current = true;
       if (audioRef.current) audioRef.current.pause();
       stopSynth();
       setIsPlaying(false);
       return;
     }
 
-    if (sourceUrl && audioRef.current) {
-      try {
-        audioRef.current.volume = isMuted ? 0 : ducked ? 0.1 : 0.58;
-        await audioRef.current.play();
-        setUsingSynth(false);
-        setIsPlaying(true);
-        return;
-      } catch {
-        // Fallback gently to music box chime if mp3 cannot play
-      }
+    userPausedRef.current = false;
+
+    if (!mp3FailedAll && audioRef.current) {
+      audioRef.current.volume = isMuted ? 0 : ducked ? 0.1 : 0.65;
+      audioRef.current.muted = isMuted;
+      audioRef.current
+        .play()
+        .then(() => {
+          setUsingSynth(false);
+          setIsPlaying(true);
+        })
+        .catch(() => {
+          setUsingSynth(true);
+          setIsPlaying(true);
+          startSynth();
+        });
+      return;
     }
 
     setUsingSynth(true);
@@ -231,23 +218,35 @@ export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
   };
 
   const handleAudioError = () => {
-    setSourceUrl(null);
-    if (isPlaying) {
-      setUsingSynth(true);
-      startSynth();
+    if (candidateIdx + 1 < MUSIC_CANDIDATES.length) {
+      setCandidateIdx((prev) => prev + 1);
+    } else {
+      setMp3FailedAll(true);
+      if (isPlayingRef.current || !userPausedRef.current) {
+        // Keep silent until user interacts if blocked, or start synth if already unlocked
+        if (isPlayingRef.current) {
+          setUsingSynth(true);
+          startSynth();
+        }
+      }
     }
   };
 
   return (
     <>
-      {sourceUrl && (
+      {currentSrc && (
         <audio
           ref={audioRef}
-          src={sourceUrl}
+          src={currentSrc}
           loop
+          autoPlay
+          playsInline
           preload="auto"
           onError={handleAudioError}
-          onPlay={() => setIsPlaying(true)}
+          onPlay={() => {
+            setUsingSynth(false);
+            setIsPlaying(true);
+          }}
           onPause={() => {
             if (!usingSynth) setIsPlaying(false);
           }}
@@ -269,14 +268,18 @@ export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
           {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
         </button>
 
-        <div className={`flex items-center gap-2.5 overflow-hidden pr-1 transition-all duration-200 ${expanded ? 'max-w-[200px]' : 'max-w-[140px] sm:max-w-[170px]'}`}>
+        <div
+          className={`flex items-center gap-2.5 overflow-hidden pr-1 transition-all duration-200 ${
+            expanded ? 'max-w-[200px]' : 'max-w-[140px] sm:max-w-[170px]'
+          }`}
+        >
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <Disc3
                 className={`h-3.5 w-3.5 shrink-0 text-[#e8c88c] ${isPlaying ? 'animate-spin-slow' : ''}`}
               />
               <span className="truncate text-xs font-medium text-[#faf4f2]">
-                {sourceUrl ? 'm.mp3' : usingSynth ? 'Chime Loop' : KEEPSAKE_CONFIG.musicLabel}
+                {!mp3FailedAll ? 'm.mp3' : usingSynth ? 'Chime Loop' : KEEPSAKE_CONFIG.musicLabel}
               </span>
             </div>
             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#c2b1b8]">
@@ -290,7 +293,7 @@ export function BackgroundMusic({ ducked }: BackgroundMusicProps) {
                 <Music className="h-2.5 w-2.5" />
               )}
               <span className="whitespace-nowrap">
-                {isPlaying ? (ducked ? 'Softened for video' : 'Playing on loop') : 'Tap to play'}
+                {isPlaying ? (ducked ? 'Softened for video' : 'Playing on loop') : 'Tap anywhere to play'}
               </span>
             </div>
           </div>
