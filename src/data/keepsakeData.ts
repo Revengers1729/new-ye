@@ -43,8 +43,8 @@ export interface WishItem {
 export const KEEPSAKE_CONFIG = {
   brandTitle: 'Hello 2027',
   targetYear: 2027,
-  /** ISO string in local timezone (no trailing Z so it matches the viewer's midnight!) */
-  targetDateIso: '2027-01-01T00:00:00',
+  /** ISO string locked to Indian Standard Time (1 Jan 2027, 12:00 AM IST) */
+  targetDateIso: '2027-01-01T00:00:00+05:30',
   heroKicker: 'December 31, 2026 · A little year-end pause',
   heroHeadline: 'A quiet little thank you for making this year brighter.',
   heroLead:

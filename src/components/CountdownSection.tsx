@@ -82,7 +82,7 @@ export function CountdownSection({ onCelebrationChange }: CountdownSectionProps)
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-medium text-[#e8c88c]">
-                Midnight countdown · January 1, {KEEPSAKE_CONFIG.targetYear}
+                Midnight countdown · January 1, {KEEPSAKE_CONFIG.targetYear} · 12:00 AM IST
               </p>
               <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-[#faf4f2] sm:text-4xl [text-wrap:balance]">
                 {celebrating
